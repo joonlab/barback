@@ -61,14 +61,13 @@ final class RevealPanel: NSPanel {
         let width = padding * 2 + CGFloat(columns) * itemSize + CGFloat(columns - 1) * spacing
         let height = padding * 2 + CGFloat(rowCount) * itemSize + CGFloat(max(0, rowCount - 1)) * spacing
 
-        // 불투명 어두운 배경 (반투명 비침/메뉴바 ghosting 방지).
-        let background = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        // 거의 불투명한 배경 (반투명 비침/메뉴바 ghosting 방지).
+        // 색은 MenuBarToneView 가 라이트/다크에 맞춰 갱신한다.
+        let background = MenuBarToneView(frame: NSRect(x: 0, y: 0, width: width, height: height))
         background.wantsLayer = true
-        background.layer?.backgroundColor = NSColor(calibratedWhite: 0.12, alpha: 0.98).cgColor
         background.layer?.cornerRadius = 14
         background.layer?.masksToBounds = true
         background.layer?.borderWidth = 0.5
-        background.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.12).cgColor
         background.autoresizingMask = []
 
         if items.isEmpty {
@@ -102,11 +101,11 @@ final class RevealPanel: NSPanel {
         if let image = item.image {
             button.image = image
         } else {
-            // 캡처 실패 시 placeholder (어두운 배경에 밝게)
+            // 캡처 실패 시 placeholder (labelColor 는 라이트/다크 자동 대응)
             let ph = NSImage(systemSymbolName: "questionmark.square.dashed", accessibilityDescription: nil)
             ph?.isTemplate = true
             button.image = ph
-            button.contentTintColor = .white
+            button.contentTintColor = .labelColor
         }
         button.toolTip = item.displayName.isEmpty
             ? (item.isHidden ? "가려진 아이콘" : "메뉴바 아이콘")

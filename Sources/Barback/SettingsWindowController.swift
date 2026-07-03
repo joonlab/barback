@@ -164,11 +164,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func windowWillClose(_ notification: Notification) {}
 }
 
-// MARK: - 행 뷰 (어두운 칩 + 아이콘 + 라벨)
+// MARK: - 행 뷰 (메뉴바 톤 칩 + 아이콘 + 라벨)
 
 @MainActor
 private final class RowView: NSTableCellView {
-    private let chip = NSView()
+    private let chip = MenuBarToneView()
     private let icon = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private let badge = NSTextField(labelWithString: "")
@@ -178,8 +178,8 @@ private final class RowView: NSTableCellView {
         identifier = reuseID
 
         chip.wantsLayer = true
-        chip.layer?.backgroundColor = NSColor(white: 0.12, alpha: 1).cgColor
         chip.layer?.cornerRadius = 6
+        chip.layer?.borderWidth = 0.5
         icon.imageScaling = .scaleProportionallyDown
         label.font = .systemFont(ofSize: 13)
         badge.font = .systemFont(ofSize: 10)
