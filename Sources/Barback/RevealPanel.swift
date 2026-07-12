@@ -12,6 +12,8 @@ import Cocoa
 final class RevealPanel: NSPanel {
     private var onPick: ((MenuBarItem) -> Void)?
     private var outsideClickMonitor: Any?
+    /// 패널이 닫힐 때 호출 (오프스크린 아이콘 자동 프라임 트리거용 — 패널이 사라진 뒤라 깜빡임이 덜 거슬림).
+    var onDismiss: (() -> Void)?
 
     init() {
         super.init(
@@ -46,6 +48,7 @@ final class RevealPanel: NSPanel {
     func dismiss() {
         removeOutsideClickMonitor()
         orderOut(nil)
+        onDismiss?()
     }
 
     // MARK: - 콘텐츠 구성
@@ -102,15 +105,18 @@ final class RevealPanel: NSPanel {
         if let image = item.image {
             button.image = image
         } else {
-            // 캡처 실패 시 placeholder (어두운 배경에 밝게)
-            let ph = NSImage(systemSymbolName: "questionmark.square.dashed", accessibilityDescription: nil)
+            // 아직 캐시 없는 캡처 불가 항목(완전 오프스크린 등): 알람 같은 '?' 대신 은은한 점선 원.
+            // 클릭해 열면 그 순간 캡처→캐시되어 다음부터 실제 아이콘이 뜬다.
+            let ph = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: nil)
             ph?.isTemplate = true
             button.image = ph
-            button.contentTintColor = .white
+            button.contentTintColor = NSColor.white.withAlphaComponent(0.35)
         }
-        button.toolTip = item.displayName.isEmpty
-            ? (item.isHidden ? "가려진 아이콘" : "메뉴바 아이콘")
-            : item.displayName
+        button.toolTip = {
+            if !item.displayName.isEmpty { return item.displayName }
+            if item.image == nil { return "가려진 아이콘 · 클릭해서 열기(다음부터 아이콘 표시)" }
+            return item.isHidden ? "가려진 아이콘" : "메뉴바 아이콘"
+        }()
         button.target = self
         button.action = #selector(pick(_:))
         button.itemRef = item

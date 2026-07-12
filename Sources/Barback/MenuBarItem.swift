@@ -21,6 +21,8 @@ struct MenuBarItem: Identifiable, @unchecked Sendable {
     var image: NSImage?
     /// 식별 가능 시 앱 이름 (멀티 디스플레이일 때만 신뢰 가능, 아니면 빈 문자열).
     let displayName: String
+    /// 식별된 번들 ID (windowName 이 bundleID 형태일 때). 캡처 실패 시 앱 아이콘 폴백에 사용.
+    var bundleID: String = ""
 
     var windowID: CGWindowID { id }
 }

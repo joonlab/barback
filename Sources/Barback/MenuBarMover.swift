@@ -18,8 +18,8 @@ enum MenuBarMover {
     /// 가려진 아이템을 dropPoint(가시영역, anchor 왼쪽)로 끌어낸다. 끌어낸 뒤의 새 프레임을 반환.
     static func reveal(itemID: CGWindowID, itemPID: pid_t, dropPoint: CGPoint,
                        dropID: CGWindowID, dropPID: pid_t) -> CGRect? {
-        // dropPoint.x 는 호출부에서 '가장 오른쪽 보이는 아이템'이라 항상 양수 → 클램프는 보험.
-        let x = (dropPoint.x.isFinite && dropPoint.x >= 0) ? dropPoint.x : leftSafeBound()
+        // dropPoint.x 는 호출부에서 '가장 오른쪽 보이는 아이템'이라 보통 양수지만, 유효 최좌단 미만이면 보정.
+        let x = clampLeft(dropPoint.x)
         dragMove(itemID: itemID, itemPID: itemPID, to: CGPoint(x: x, y: dropPoint.y), dropID: dropID, dropPID: dropPID)
         return Bridging.windowFrame(itemID)
     }
@@ -28,17 +28,17 @@ enum MenuBarMover {
     /// ⚠️ 과거엔 무조건 x=2(맨 왼쪽)로 밀었는데, OS 가 그 far-left 위치를 영구 저장해
     ///    오버플로 시 항목이 화면 왼쪽 밖으로 낙하(배터리 실종 버그)했다. 원위치 복원으로 방지.
     static func hide(itemID: CGWindowID, pid: pid_t, toX: CGFloat) {
-        // 유효한 원위치는 그대로 복원(실종 방지 유지). 음수/NaN(보조 디스플레이 복사본·오프-레프트
-        // 오버플로 좌표)이면 앱 메뉴 위 x=2 대신 '확실히 숨김'(노치 뒤) 위치로 보낸다.
-        let x = safeHideX(toX)
+        // 원위치가 유효 최좌단(848) 이상이면 그대로 복원. 그 미만(음수 보조복사본, 앱 메뉴 영역
+        // 0~663, 노치 내부)이면 앱 메뉴 위로 튀지 않게 노치 오른쪽 유효영역 최좌단으로 보낸다.
+        let x = clampLeft(toX)
         dragMove(itemID: itemID, itemPID: pid, to: CGPoint(x: x, y: 12), dropID: itemID, dropPID: pid)
     }
 
     /// 아이템을 rightItem 의 '왼쪽'으로 이동 (순서 재배치용).
     static func move(itemID: CGWindowID, itemPID: pid_t, toLeftOf rightID: CGWindowID, rightPID: pid_t) {
         guard let rf = Bridging.windowFrame(rightID) else { return }
-        // 우측 이웃 프레임이 음수/무효(보조 복사본·오프-레프트)면 앱 메뉴 위로 드롭되지 않게 보정.
-        let x = (rf.minX.isFinite && rf.minX >= 0) ? rf.minX : leftSafeBound()
+        // 우측 이웃 프레임이 유효 최좌단 미만(보조 복사본·앱 메뉴/노치 영역)이면 앱 메뉴 위로 드롭되지 않게 보정.
+        let x = clampLeft(rf.minX)
         dragMove(itemID: itemID, itemPID: itemPID,
                  to: CGPoint(x: x, y: rf.midY), dropID: rightID, dropPID: rightPID)
     }
@@ -99,18 +99,12 @@ enum MenuBarMover {
         return noNotchLeftBound
     }
 
-    /// 원위치가 무효(음수/NaN)일 때 보낼 '확실히 숨김' x = 노치 뒤(카메라에 물리적으로 가려져
-    /// 레이어 순서와 무관하게 안 보임, 실측 755.5). 노치 없으면 유효영역 최좌단으로.
-    private static func hiddenParkX() -> CGFloat {
-        if let s = menuBarScreen(), let l = s.auxiliaryTopLeftArea, let r = s.auxiliaryTopRightArea {
-            return (l.maxX + r.minX) / 2
-        }
-        return leftSafeBound()
-    }
-
-    /// hide 목표 보정: 유효하면 원위치 복원(실종 방지 유지), 무효면 앱 메뉴 위(x=2) 대신 숨김대로.
-    private static func safeHideX(_ toX: CGFloat) -> CGFloat {
-        guard toX.isFinite, toX >= 0 else { return hiddenParkX() }
-        return toX
+    /// 어떤 목표 x 든 유효 최좌단(leftSafeBound, 노치 오른쪽 status 영역 시작) 미만이면 그 값으로
+    /// 클램프한다. 음수(보조 디스플레이 복사본)·앱 메뉴 영역(0~663)·노치 내부가 전부 여기서 차단된다.
+    /// ⚠️ 노치 '뒤'(중앙)로 park 하면 macOS 가 노치를 피해 좌우로 스냅하며 앱 메뉴 쪽으로 튈 수
+    ///    있어(실측 x=218~411 겹침 재발), park 는 노치 '오른쪽' 유효영역 최좌단으로 고정한다.
+    private static func clampLeft(_ x: CGFloat) -> CGFloat {
+        let lo = leftSafeBound()
+        return (x.isFinite && x >= lo) ? x : lo
     }
 }
