@@ -13,3 +13,6 @@ assets/AppIcon.iconset/
 # 임시
 spikes/*.o
 *.swiftmodule
+
+# 작업 기록·조사 자료(개인 환경 정보 포함, 공개하지 않음)
+context/

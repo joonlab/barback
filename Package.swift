@@ -7,7 +7,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Barback",
-            path: "Sources/Barback"
+            path: "Sources/Barback",
+            swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
 )
