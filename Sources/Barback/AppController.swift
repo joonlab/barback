@@ -40,7 +40,7 @@ final class AppController: NSObject {
         // 구분선을 만들기 전에 지금 배치를 한 번 읽는다(처음 실행 때 무엇을 고정할지, 구분선을 어디 둘지 정한다).
         engine.queue.async { [self] in
             let first = BarScanner.snapshot(forceFullWalk: true)
-            IconStore.shared.refresh(first.items)
+            if CGPreflightScreenCaptureAccess() { IconStore.shared.refresh(first.items) }
             DispatchQueue.main.async { self.setUpSections(with: first) }
         }
     }
@@ -94,10 +94,16 @@ final class AppController: NSObject {
     // MARK: - 구역 나누기
 
     private func setUpSections(with first: BarSnapshot) {
-        // 손쉬운 사용 권한이 없거나 아직 item 을 하나도 식별하지 못했으면 구역을 나누지 않고 기다린다.
-        // (이 상태로 진행하면 고정 목록이 빈 채 저장되고 모든 아이콘이 숨김으로 간다.)
-        guard AXIsProcessTrusted(), first.items.contains(where: { $0.role == .normal }) else {
-            if !loggedWaiting { loggedWaiting = true; Log.write("setup: 손쉬운 사용 권한 또는 item 식별을 기다리는 중") }
+        // 권한 두 가지가 다 있고, Barback 자신의 아이콘과 다른 item 을 식별했을 때만 구역을 나눈다.
+        // - 손쉬운 사용이 없으면 어느 앱의 item 인지 모르고 옮기지도 못한다.
+        // - 화면 기록이 없으면 창 이름을 못 읽어 자기 아이콘조차 못 알아보고, 식별 키가 이름 없이 저장된다.
+        // 이 상태로 진행하면 잘못된 고정 목록이 저장되고 아이콘이 전부 숨김으로 간다.
+        guard AXIsProcessTrusted(), CGPreflightScreenCaptureAccess(), first.ownIcon != nil,
+              first.items.contains(where: { $0.role == .normal }) else {
+            if !loggedWaiting {
+                loggedWaiting = true
+                Log.write("setup: 권한(손쉬운 사용=\(AXIsProcessTrusted()) 화면 기록=\(CGPreflightScreenCaptureAccess())) 또는 item 식별을 기다리는 중. 화면 기록은 허용한 뒤 Barback 을 다시 실행해야 적용된다")
+            }
             snapshot = first
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.start() }
             return
@@ -222,6 +228,10 @@ final class AppController: NSObject {
             menu.addItem(.separator())
             _ = add("손쉬운 사용 권한 허용하기…", #selector(requestAccessibility))
         }
+        if !CGPreflightScreenCaptureAccess() {
+            menu.addItem(.separator())
+            _ = add("화면 기록 권한 허용하기… (허용 뒤 다시 실행)", #selector(requestScreenCapture))
+        }
         menu.addItem(.separator())
         _ = add("로그 보기", #selector(openLog))
         _ = add("Barback 종료", #selector(quit), key: "q")
@@ -234,6 +244,7 @@ final class AppController: NSObject {
     @objc private func requestAccessibility() {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
+    @objc private func requestScreenCapture() { _ = CGRequestScreenCaptureAccess() }
     @objc private func openLog() {
         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Barback.log"))
     }
